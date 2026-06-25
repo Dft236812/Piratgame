@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Піратська Пригода: Чорний Вітер</title>
+<style>
+body, html { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:black; font-family:Arial,sans-serif; touch-action:none; }
+#game-view {
+    position:relative; width:100vw; height:56.25vw; max-height:100vh; max-width:177.78vh;
+    margin:auto; top:50%; transform:translateY(-50%);
+    background:url('background.png') no-repeat center center;
+    background-size:cover; overflow:hidden; border:2px solid #555;
+}
+#ui-layer { position:absolute; left:0; top:0; width:100%; height:100%; z-index:10; pointer-events:none; }
+#top-left-text { position:absolute; left:15px; top:10px; color:white; font-size:12px; line-height:1.4; padding:6px; border-radius:5px; background:rgba(0,0,0,.6); }
+#hp-container { position:absolute; top:10px; left:260px; display:flex; align-items:center; }
+#hp-heart { color:#d9534f; font-size:24px; margin-right:10px; }
+#hp-bar { width:150px; height:15px; position:relative; background:#333; border:2px solid #555; }
+#hp-fill { width:100%; height:100%; background:#d9534f; }
+#hp-text { position:absolute; left:5px; top:-1px; color:white; font-size:11px; }
+#coin-container { position:absolute; top:35px; left:260px; display:flex; align-items:center; }
+.coin-img { width:18px; height:18px; border-radius:50%; background:#ffca28; border:2px solid #b58600; margin-right:8px; }
+#coin-text { color:#ffca28; font-size:18px; font-weight:bold; }
+#action-buttons { position:absolute; right:20px; bottom:20px; display:flex; gap:15px; pointer-events:auto; }
+.action-button { width:75px; height:75px; border-radius:50%; border:4px solid rgba(255,255,255,.6); display:flex; flex-direction:column; align-items:center; justify-content:center; color:white; font-size:22px; font-weight:bold; user-select:none; cursor:pointer; box-shadow:0 6px 12px rgba(0,0,0,.6); }
+#btn-jump { background:#2980b9; }
+#btn-k { background:#6a1b9a; }
+#btn-j { background:#c62828; }
+.btn-desc { font-size:9px; opacity:.8; }
+#joystick { position:absolute; left:20px; bottom:20px; width:150px; height:80px; display:flex; justify-content:space-between; align-items:center; padding:0 10px; border-radius:14px; box-sizing:border-box; pointer-events:auto; background:rgba(255,255,255,.15); border:2px solid rgba(255,255,255,.3); }
+.joy-btn { width:60px; height:60px; display:flex; justify-content:center; align-items:center; border-radius:10px; font-size:32px; color:white; background:rgba(0,0,0,.75); border:1px solid #444; }
+#game-world { position:absolute; left:0; top:0; width:100%; height:100%; }
+.character { position:absolute; background-repeat:no-repeat; }
+#player { width:140px; height:230px; z-index:8; background-image:url('player_spritesheet.png'); image-rendering:pixelated; transform-origin:center bottom; }
+.p-idle { background-position:0 0; }
+.p-run-1 { background-position:0 0; } .p-run-2 { background-position:-128px 0; } .p-run-3 { background-position:-256px 0; } .p-run-4 { background-position:-384px 0; } .p-run-5 { background-position:-512px 0; }
+.p-shoot { background-position:-1024px -256px; }
+.p-slash { background-position:0 -384px; }
+#player-sword { position:absolute; top:140px; width:90px; height:40px; display:none; border-radius:50% 6px 6px 50%; background:linear-gradient(90deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,0) 100%); box-shadow:0 0 25px white; z-index:9; }
+/* Виправлено відображення ворогів */
+.enemy { width:225px; height:225px; z-index:7; background-image:url('enemy.png'); background-repeat:no-repeat; image-rendering:pixelated; position:absolute; }
+.enemy-hp-container { position:absolute; top:-20px; left:50%; transform:translateX(-50%); width:50px; height:5px; background:#333; border:1px solid black; }
+.enemy-hp-fill { width:100%; height:100%; background:#e74c3c; }
+.enemy-hp-text { position:absolute; top:-12px; width:100%; text-align:center; color:white; font-size:8px; }
+.bullet { position:absolute; width:12px; height:12px; border-radius:50%; background:white; box-shadow:0 0 10px yellow, 0 0 20px orange; }
+.loot-coin { position:absolute; width:18px; height:18px; border-radius:50%; background:#ffca28; border:2px solid #b58600; }
+#game-over-screen { position:absolute; left:0; top:0; width:100%; height:100%; display:none; justify-content:center; align-items:center; flex-direction:column; background:rgba(0,0,0,.85); color:white; z-index:20; }
+#restart-btn { padding:12px 35px; border:none; border-radius:5px; font-size:18px; cursor:pointer; color:white; background:#27ae60; }
+</style>
+</head> 
+<body>
+<div id="game-view">
+    <div id="ui-layer">
+        <div id="top-left-text">Керування: A/D або стрілки<br>Space — стрибок<br>J — шабля<br>K — мушкет</div>
+        <div id="hp-container">
+            <span id="hp-heart">❤</span>
+            <div id="hp-bar"><div id="hp-fill"></div><div id="hp-text">100 / 100</div></div>
+        </div>
+        <div id="coin-container"><div class="coin-img"></div><span id="coin-text">0</span></div>
+        <div id="action-buttons">
+            <div id="btn-jump" class="action-button">▲<span class="btn-desc">Вгору</span></div>
+            <div id="btn-k" class="action-button">K<span class="btn-desc">Мушкет</span></div>
+            <div id="btn-j" class="action-button">J<span class="btn-desc">Шабля</span></div>
+        </div>
+        <div id="joystick"><div id="left-btn" class="joy-btn">←</div><div id="right-btn" class="joy-btn">→</div></div>
+    </div>
+    <div id="game-world">
+        <div id="player" class="character p-idle"><div id="player-sword"></div></div>
+    </div>
+    <div id="game-over-screen">
+        <h2>Капітана перемогли!</h2>
+        <button id="restart-btn" onclick="resetGame()">Почати знову</button>
+    </div>
+</div>
+
+<script>
+const player = document.getElementById('player');
+const playerSword = document.getElementById('player-sword');
+const hpFill = document.getElementById('hp-fill');
+const hpText = document.getElementById('hp-text');
+const coinText = document.getElementById('coin-text');
+const gameWorld = document.getElementById('game-world');
+const gameOverScreen = document.getElementById('game-over-screen');
+
+let playerX = 120, playerY = 0, playerVelocityY = 0;
+let isJumping = false, isAttacking = false, hp = 100, score = 0, gameActive = true;
+let playerDirection = 1, walkFrame = 1, frameTimer = 0;
+const speed = 5, gravity = 0.7, deckLine = 25;
+let enemies = [], bullets = [], coins = [], spawnEnemyTimer = null, spawnCoinTimer = null;
+const keys = { a: false, d: false };
+
+function setPlayerAnim(anim) {
+    player.className = 'character ' + anim;
+    player.style.imageRendering = 'pixelated';
+    player.style.transform = playerDirection === -1 ? 'scaleX(-1)' : 'scaleX(1)';
+}
+
+function triggerJump() { if (!isJumping && gameActive) { isJumping = true; playerVelocityY = 12; } }
+
+window.addEventListener('keydown', e => {
+    if (!gameActive) return;
+    if (e.code === 'KeyA' || e.key === 'ArrowLeft') { keys.a = true; playerDirection = -1; }
+    if (e.code === 'KeyD' || e.key === 'ArrowRight') { keys.d = true; playerDirection = 1; }
+    if (e.code === 'Space') triggerJump();
+    if (e.code === 'KeyJ') attackMelee();
+    if (e.code === 'KeyK') attackRanged();
+});
+
+window.addEventListener('keyup', e => {
+    if (e.code === 'KeyA' || e.key === 'ArrowLeft') keys.a = false;
+    if (e.code === 'KeyD' || e.key === 'ArrowRight') keys.d = false;
+});
+
+document.getElementById('left-btn').addEventListener('pointerdown', () => { keys.a = true; playerDirection = -1; });
+document.getElementById('left-btn').addEventListener('pointerup', () => { keys.a = false; });
+document.getElementById('right-btn').addEventListener('pointerdown', () => { keys.d = true; playerDirection = 1; });
+document.getElementById('right-btn').addEventListener('pointerup', () => { keys.d = false; });
+document.getElementById('btn-jump').addEventListener('pointerdown', triggerJump);
+document.getElementById('btn-j').addEventListener('pointerdown', attackMelee);
+document.getElementById('btn-k').addEventListener('pointerdown', attackRanged);
+
+function attackMelee() {
+
+    if (isAttacking || !gameActive) return;
+
+    isAttacking = true;
+
+    setPlayerAnim('p-slash');
+
+    playerSword.style.left = playerDirection === 1 ? '85px' : 'auto';
+
+    playerSword.style.right = playerDirection === 1 ? 'auto' : '85px';
+
+    playerSword.style.transform = playerDirection === 1 ? 'scaleX(1)' : 'scaleX(-1)';
+
+    playerSword.style.display = 'block';
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+
+        const distance = enemies[i].x - playerX;
+
+        if ((playerDirection === 1 && distance > 0 && distance < 140) || (playerDirection === -1 && distance < 0 && distance > -140)) damageEnemy(i, 35);
+
+    }
+
+    setTimeout(() => { playerSword.style.display = 'none'; isAttacking = false; }, 250);
+
+} 
+
+function attackRanged() {
+    if (isAttacking || !gameActive) return;
+    isAttacking = true;
+    setPlayerAnim('p-shoot');
+    const bullet = document.createElement('div');
+    bullet.className = 'bullet';
+    let bulletX = playerX + (playerDirection === 1 ? 100 : -10);
+    bullet.style.left = bulletX + 'px';
+    bullet.style.bottom = (deckLine + playerY + 65) + 'px';
+    gameWorld.appendChild(bullet);
+    bullets.push({ el: bullet, x: bulletX, dir: playerDirection });
+    setTimeout(() => { isAttacking = false; }, 300);
+}
+
+function damageEnemy(index, damage) {
+    const enemy = enemies[index];
+
+    // ПЕРЕВІРКА: чи існує ворог і чи має він елемент DOM
+    if (!enemy || !enemy.el) return;
+
+    enemy.hp -= damage;
+
+    if (enemy.hp <= 0) {
+        // Видаляємо елемент, якщо він ще в DOM
+        if (enemy.el.parentNode) {
+            enemy.el.remove();
+        }
+        enemies.splice(index, 1);
+        score += 25;
+        coinText.innerText = score;
+        return;
+    }
+
+    // Безпечне оновлення HP
+    const fill = enemy.el.querySelector('.enemy-hp-fill');
+    const text = enemy.el.querySelector('.enemy-hp-text');
+
+    if (fill && text) {
+        const percent = (enemy.hp / enemy.maxHp) * 100;
+        fill.style.width = percent + '%';
+        text.innerText = Math.floor(enemy.hp) + ' / ' + enemy.maxHp;
+    }
+}
+
+function spawnEnemy() {
+    if (!gameActive) return;
+    const enemy = document.createElement('div');
+    enemy.className = 'character enemy';
+    enemy.dataset.frame = 0; // Поточний кадр анімації
+    enemy.style.bottom = '20px';
+    const startX = document.getElementById('game-view').clientWidth + 50;
+    enemy.style.left = startX + 'px';
+    gameWorld.appendChild(enemy);
+
+    enemies.push({ 
+        el: enemy, 
+        x: startX, 
+        hp: 60, 
+        maxHp: 60, 
+        animTimer: 0, // Таймер для зміни кадрів
+        frame: 0      // Поточний індекс кадру
+    });
+    spawnEnemyTimer = setTimeout(spawnEnemy, 2500);
+}
+
+function spawnCoin() {
+    if (!gameActive) return;
+    const coin = document.createElement('div');
+    coin.className = 'loot-coin';
+    const x = 100 + Math.random() * (document.getElementById('game-view').clientWidth - 200);
+    coin.style.left = x + 'px';
+    coin.style.bottom = '40px';
+    gameWorld.appendChild(coin);
+    coins.push({ el: coin, x: x });
+    spawnCoinTimer = setTimeout(spawnCoin, 5000);
+}
+
+function gameLoop() {
+    if (!gameActive) return;
+    if (keys.a) playerX -= speed;
+    if (keys.d) playerX += speed;
+    playerX = Math.max(0, Math.min(playerX, document.getElementById('game-view').clientWidth - 128));
+    if (isJumping) {
+        playerY += playerVelocityY;
+        playerVelocityY -= gravity;
+        if (playerY <= 0) { playerY = 0; isJumping = false; }
+    }
+    player.style.left = playerX + 'px';
+    player.style.bottom = (deckLine + playerY) + 'px';
+    if (!isAttacking) {
+        if (keys.a || keys.d) {
+            frameTimer++;
+            if (frameTimer >= 7) { walkFrame = (walkFrame % 5) + 1; frameTimer = 0; }
+            setPlayerAnim('p-run-' + walkFrame);
+        } else setPlayerAnim('p-idle');
+    }
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].x += bullets[i].dir * 12;
+        bullets[i].el.style.left = bullets[i].x + 'px';
+        let hit = false;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+            if (Math.abs(enemies[j].x - bullets[i].x) < 50) { damageEnemy(j, 20); hit = true; break; }
+        }
+        if (hit || bullets[i].x < -20 || bullets[i].x > document.getElementById('game-view').clientWidth + 20) {
+            bullets[i].el.remove(); bullets.splice(i, 1);
+        }
+    }
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        enemies[i].x -= 1.8;
+        enemies[i].el.style.left = enemies[i].x + 'px';
+        // Логіка анімації ворога
+        enemies[i].frameTimer++;
+        if (enemies[i].frameTimer >= 10) {
+            let currentFrame = parseInt(enemies[i].el.dataset.frame);
+            currentFrame = (currentFrame + 1) % 6;
+            enemies[i].el.dataset.frame = currentFrame;
+            enemies[i].el.style.backgroundPosition = `-${currentFrame * 64}px 0px`;
+            enemies[i].frameTimer = 0;
+        }
+        if (Math.abs(enemies[i].x - playerX) < 45 && playerY < 40) {
+            hp -= 0.5;
+            hpFill.style.width = Math.max(0, hp) + '%';
+            hpText.innerText = Math.floor(hp) + ' / 100';
+            if (hp <= 0) endGame();
+        }
+        if (enemies[i].x < -120) { enemies[i].el.remove(); enemies.splice(i, 1); }
+    }
+    for (let i = coins.length - 1; i >= 0; i--) {
+        if (Math.abs(coins[i].x - playerX) < 60 && playerY < 50) {
+            coins[i].el.remove(); coins.splice(i, 1); score += 10; coinText.innerText = score;
+        }
+    }
+    requestAnimationFrame(gameLoop);
+}
+
+function endGame() { gameActive = false; gameOverScreen.style.display = 'flex'; }
+function resetGame() {
+    if (spawnEnemyTimer) clearTimeout(spawnEnemyTimer);
+    if (spawnCoinTimer) clearTimeout(spawnCoinTimer);
+    [...enemies, ...bullets, ...coins].forEach(obj => obj.el.remove());
+    enemies = []; bullets = []; coins = []; hp = 100; score = 0; playerX = 120; playerY = 0;
+    hpFill.style.width = '100%'; hpText.innerText = '100 / 100'; coinText.innerText = '0';
+    gameOverScreen.style.display = 'none'; gameActive = true;
+    spawnEnemy(); spawnCoin(); gameLoop();
+}
+spawnEnemy(); spawnCoin(); gameLoop();
+</script>
+</body>
+</html>
